@@ -1,0 +1,8 @@
+{
+  "name": "TravelMate AI",
+  "description": "一款微信风格的小程序，用于行程规划、智能记账和AI辅助生成行程。",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
