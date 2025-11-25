@@ -131,7 +131,7 @@ const Header = ({ title, back = false, backTo, actionIcon }: { title: string, ba
       <div className="flex items-center">
         {back && (
           <button 
-            onClick={() => backTo ? navigate(backTo) : navigate(-1)} 
+            onClick={() => backTo ? navigate(backTo, { replace: true }) : navigate(-1)} 
             className="mr-3 p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors"
           >
             <ChevronLeft size={22} className="text-gray-700" />
@@ -164,7 +164,7 @@ const TripLayout = () => {
     <TripContext.Provider value={{ trip, updateActiveTrip: updateTrip }}>
       <div className="min-h-screen bg-gray-50">
         <Outlet />
-        <div className="h-20" /> {/* Spacer for TabBar */}
+        <div className="h-24" /> {/* Spacer for TabBar + safe area */}
         <TripTabBar />
       </div>
     </TripContext.Provider>
@@ -792,7 +792,25 @@ const SharePage = () => {
 // --- App Root ---
 
 const App = () => {
-  const [trips, setTrips] = useState<Trip[]>([MOCK_TRIP]);
+  // Initialize from localStorage or fallback to MOCK_TRIP
+  const [trips, setTrips] = useState<Trip[]>(() => {
+    try {
+      const savedTrips = localStorage.getItem('travel_mate_trips');
+      return savedTrips ? JSON.parse(savedTrips) : [MOCK_TRIP];
+    } catch (e) {
+      console.error("Failed to load trips from storage", e);
+      return [MOCK_TRIP];
+    }
+  });
+
+  // Persist to localStorage whenever trips change
+  useEffect(() => {
+    try {
+      localStorage.setItem('travel_mate_trips', JSON.stringify(trips));
+    } catch (e) {
+      console.error("Failed to save trips to storage", e);
+    }
+  }, [trips]);
 
   const updateTrip = useCallback((updatedTrip: Trip) => {
     setTrips(prev => prev.map(t => t.id === updatedTrip.id ? updatedTrip : t));
