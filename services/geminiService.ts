@@ -1,8 +1,32 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { ItineraryItem, ActivityType } from "../types";
 
-const apiKey = process.env.API_KEY || '';
-const ai = new GoogleGenAI({ apiKey });
+// Helper to safely access environment variables in different environments (Vite vs Webpack/Node)
+const getApiKey = (): string => {
+  try {
+    // Vite uses import.meta.env
+    // @ts-ignore
+    if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_KEY) {
+      // @ts-ignore
+      return import.meta.env.VITE_API_KEY;
+    }
+  } catch (e) {}
+
+  try {
+    // Webpack or Node uses process.env
+    // @ts-ignore
+    if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+      // @ts-ignore
+      return process.env.API_KEY;
+    }
+  } catch (e) {}
+
+  return '';
+};
+
+const apiKey = getApiKey();
+// Prevent crash on init if key is missing, but API calls will fail gracefully
+const ai = new GoogleGenAI({ apiKey: apiKey || 'dummy_key' });
 
 // Helper to extract JSON from response text if needed, though we try to use responseSchema
 const cleanJson = (text: string) => {
@@ -17,6 +41,10 @@ export const parseItineraryFromInput = async (
   imageBase64?: string
 ): Promise<ItineraryItem[]> => {
   
+  if (!apiKey) {
+      throw new Error("API Key 未配置。请在 Vercel 环境变量中设置 VITE_API_KEY。");
+  }
+
   const modelId = imageBase64 ? 'gemini-2.5-flash' : 'gemini-2.5-flash';
 
   const promptText = `
@@ -86,14 +114,21 @@ export const parseItineraryFromInput = async (
 
   } catch (error) {
     console.error("Gemini API Error:", error);
-    throw new Error("生成行程失败，请重试。");
+    throw new Error("生成行程失败，请检查 API Key 或重试。");
   }
 };
 
 export const getTravelAdvice = async (location: string, date: string): Promise<string> => {
-    const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `针对 ${date} 去 ${location} 旅行，请给出一句简短的穿搭建议和天气提醒（中文回答）。包含emoji。`
-    });
-    return response.text || "祝你旅途愉快！请查看当地天气预报。";
+    if (!apiKey) return "API Key 未配置";
+    
+    try {
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: `针对 ${date} 去 ${location} 旅行，请给出一句简短的穿搭建议和天气提醒（中文回答）。包含emoji。`
+        });
+        return response.text || "祝你旅途愉快！请查看当地天气预报。";
+    } catch (error) {
+        console.error("Gemini Advice Error:", error);
+        return "暂时无法获取建议";
+    }
 };
